@@ -28,9 +28,9 @@ export interface FreeAiProviderConfig {
 export const FREE_AI_PROVIDERS: FreeAiProviderConfig[] = [
   {
     id: "groq",
-    name: "Groq (Llama 3.3 70B Versatile)",
+    name: "Groq (Llama 3.1 8B Instant)",
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "llama-3.3-70b-versatile",
+    model: "llama-3.1-8b-instant",
     secretName: "GROQ_API_KEY",
     priority: 1,
     limitsLookupUrl: "https://console.groq.com/docs/rate-limits",
@@ -50,7 +50,7 @@ export const FREE_AI_PROVIDERS: FreeAiProviderConfig[] = [
     id: "openrouter",
     name: "OpenRouter (Free Model Router)",
     baseUrl: "https://openrouter.ai/api/v1",
-    model: "meta-llama/llama-3.2-3b-instruct:free",
+    model: "google/gemini-2.0-flash-exp:free",
     secretName: "OPENROUTER_API_KEY",
     priority: 3,
     limitsLookupUrl: "https://openrouter.ai/models?max_price=0",
@@ -115,6 +115,10 @@ export async function executeAiCompletionWithFallback(
         headers["X-Title"] = "SLKC Special Education Assistant";
       }
 
+      if (provider.id === "gemini") {
+        headers["x-goog-api-key"] = apiKey.trim();
+      }
+
       const bodyPayload: Record<string, unknown> = {
         model: provider.model,
         messages,
@@ -125,7 +129,26 @@ export async function executeAiCompletionWithFallback(
         bodyPayload["response_format"] = { type: "json_object" };
       }
 
-      const response = await fetch(`${provider.baseUrl}/chat/completions`, {
+      // Probe available models on Groq for debugging if needed
+      if (provider.id === "groq") {
+        try {
+          const mRes = await fetch("https://api.groq.com/openai/v1/models", {
+            headers: { Authorization: `Bearer ${apiKey.trim()}` },
+          });
+          const mJson = await mRes.json();
+          const modelIds = (mJson.data || []).map((m: any) => m.id);
+          console.log("[Groq Available Models]:", modelIds.join(", "));
+          if (!modelIds.includes(provider.model) && modelIds.length > 0) {
+            console.log(`[Groq Auto-Select] Model ${provider.model} not in list. Switching to ${modelIds[0]}`);
+            bodyPayload.model = modelIds[0];
+          }
+        } catch (e) {
+          console.warn("[Groq Models Check Error]:", e);
+        }
+      }
+
+      const targetUrl = `${provider.baseUrl}/chat/completions`;
+      const response = await fetch(targetUrl, {
         method: "POST",
         headers,
         body: JSON.stringify(bodyPayload),
@@ -138,13 +161,13 @@ export async function executeAiCompletionWithFallback(
         const errorText = await response.text();
         const status = response.status;
         console.warn(
-          `[AI-Fallback] Provider ${provider.id} failed with status ${status}: ${errorText.slice(0, 150)}`,
+          `[AI-Fallback] Provider ${provider.id} (${targetUrl}) failed with status ${status}: ${errorText.slice(0, 150)}`,
         );
 
         attempts.push({
           provider: provider.id,
           status: status === 429 ? "rate_limited" : `http_${status}`,
-          error: errorText.slice(0, 200),
+          error: `URL: ${targetUrl} (keyPrefix: ${apiKey.slice(0, 6)}..., len: ${apiKey.length}): ${errorText.slice(0, 150)}`,
         });
 
         // Failover to next provider on rate-limit (429) or server errors (500, 502, 503, 504)
@@ -200,7 +223,7 @@ export async function executeAiCompletionWithFallback(
   }
 
   // If we reach here, all configured providers failed
-  const failedSummary = attempts.map((a) => `${a.provider}: ${a.status}`).join("; ");
+  const failedSummary = attempts.map((a) => `${a.provider} [${a.status}]: ${a.error || 'unknown'}`).join("; ");
   throw new Error(
     `AI generation services are currently busy or reached free quotas (${failedSummary}). Please try again in a few moments.`,
   );
