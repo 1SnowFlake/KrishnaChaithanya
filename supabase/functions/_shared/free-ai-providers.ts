@@ -125,26 +125,43 @@ export async function executeAiCompletionWithFallback(
         temperature,
       };
 
-      if (options.responseFormatJson) {
-        bodyPayload["response_format"] = { type: "json_object" };
-      }
-
-      // Probe available models on Groq for debugging if needed
+      // Probe available models on Groq and find a supported text chat model
       if (provider.id === "groq") {
         try {
           const mRes = await fetch("https://api.groq.com/openai/v1/models", {
             headers: { Authorization: `Bearer ${apiKey.trim()}` },
           });
           const mJson = await mRes.json();
-          const modelIds = (mJson.data || []).map((m: any) => m.id);
-          console.log("[Groq Available Models]:", modelIds.join(", "));
-          if (!modelIds.includes(provider.model) && modelIds.length > 0) {
-            console.log(`[Groq Auto-Select] Model ${provider.model} not in list. Switching to ${modelIds[0]}`);
+          const modelIds: string[] = (mJson.data || []).map((m: any) => m.id);
+          
+          const preferredChatModels = [
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "llama3-70b-8192",
+            "llama3-8b-8192",
+            "mixtral-8x7b-32768",
+            "gemma2-9b-it",
+            "deepseek-r1-distill-llama-70b",
+          ];
+          
+          const foundModel = preferredChatModels.find((m) => modelIds.includes(m)) ||
+                             modelIds.find((id) => !id.includes("whisper") && !id.includes("audio") && !id.includes("vision"));
+          
+          if (foundModel) {
+            bodyPayload.model = foundModel;
+          } else if (modelIds.length > 0) {
             bodyPayload.model = modelIds[0];
           }
         } catch (e) {
           console.warn("[Groq Models Check Error]:", e);
         }
+      }
+
+      // Only pass response_format if model is known to support json_object (not whisper)
+      if (options.responseFormatJson && typeof bodyPayload.model === "string" && !bodyPayload.model.includes("whisper")) {
+        bodyPayload["response_format"] = { type: "json_object" };
+      } else {
+        delete bodyPayload["response_format"];
       }
 
       const targetUrl = `${provider.baseUrl}/chat/completions`;
