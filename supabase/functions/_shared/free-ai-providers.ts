@@ -38,9 +38,9 @@ export const FREE_AI_PROVIDERS: FreeAiProviderConfig[] = [
   },
   {
     id: "gemini",
-    name: "Google Gemini 1.5 Flash (OpenAI Endpoint)",
+    name: "Google Gemini 2.5 Flash (OpenAI Endpoint)",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-1.5-flash",
+    model: "gemini-2.5-flash",
     secretName: "GEMINI_API_KEY",
     priority: 2,
     limitsLookupUrl: "https://ai.google.dev/pricing",
@@ -50,7 +50,7 @@ export const FREE_AI_PROVIDERS: FreeAiProviderConfig[] = [
     id: "openrouter",
     name: "OpenRouter (Free Model Router)",
     baseUrl: "https://openrouter.ai/api/v1",
-    model: "google/gemini-2.0-flash-exp:free",
+    model: "openrouter/free",
     secretName: "OPENROUTER_API_KEY",
     priority: 3,
     limitsLookupUrl: "https://openrouter.ai/models?max_price=0",
@@ -137,15 +137,34 @@ export async function executeAiCompletionWithFallback(
           const preferredChatModels = [
             "llama-3.3-70b-versatile",
             "llama-3.1-8b-instant",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3-32b",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
             "llama3-70b-8192",
             "llama3-8b-8192",
             "mixtral-8x7b-32768",
             "gemma2-9b-it",
-            "deepseek-r1-distill-llama-70b",
           ];
-          
-          const foundModel = preferredChatModels.find((m) => modelIds.includes(m)) ||
-                             modelIds.find((id) => !id.includes("whisper") && !id.includes("audio") && !id.includes("vision"));
+
+          const excludedSubstrings = [
+            "whisper",
+            "audio",
+            "vision",
+            "orpheus",
+            "tts",
+            "guard",
+            "safeguard",
+          ];
+
+          const foundModel =
+            preferredChatModels.find((m) => modelIds.includes(m)) ||
+            modelIds.find(
+              (id) =>
+                !excludedSubstrings.some((ex) =>
+                  id.toLowerCase().includes(ex),
+                ),
+            );
           
           if (foundModel) {
             bodyPayload.model = foundModel;

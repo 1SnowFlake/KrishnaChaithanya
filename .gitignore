@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase CLI temp files
+supabase/.temp/
+
+# Local credentials reference
+login_pass.md

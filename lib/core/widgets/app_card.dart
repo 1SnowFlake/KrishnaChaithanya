@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:slkc_app/core/theme/app_theme.dart';
 
 /// Reusable card component adhering to the design system.
-/// Supports optional onTap with ink splash, custom padding, border, and background.
+/// Supports optional onTap with ink splash, custom padding, border, and soft elevation.
 class AppCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -21,7 +21,7 @@ class AppCard extends StatelessWidget {
     this.margin = EdgeInsets.zero,
     this.color,
     this.border,
-    this.borderRadius = AppRadius.md,
+    this.borderRadius = AppRadius.lg,
     this.elevation = AppElevation.none,
   });
 
@@ -31,25 +31,39 @@ class AppCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final defaultBorder = BorderSide(
-      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+      color: isDark ? const Color(0xFF243047) : const Color(0xFFE2E8F0),
     );
 
     return Padding(
       padding: margin,
-      child: Material(
-        color: color ?? (isDark ? const Color(0xFF1E293B) : Colors.white),
-        elevation: elevation,
-        shape: RoundedRectangleBorder(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(borderRadius),
-          side: border ?? defaultBorder,
+          boxShadow: isDark
+              ? const []
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(borderRadius),
-          child: Padding(
-            padding: padding,
-            child: child,
+        child: Material(
+          color: color ?? (isDark ? const Color(0xFF131B2E) : Colors.white),
+          elevation: elevation,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+            side: border ?? defaultBorder,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(borderRadius),
+            child: Padding(
+              padding: padding,
+              child: child,
+            ),
           ),
         ),
       ),

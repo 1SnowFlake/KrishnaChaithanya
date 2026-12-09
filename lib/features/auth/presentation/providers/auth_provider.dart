@@ -60,8 +60,9 @@ class AuthNotifier extends AsyncNotifier<UserProfile?> {
       if (user == null) return null;
       final profile = await _repository.fetchProfile(user.id);
       if (profile == null) {
+        await _repository.signOut();
         throw Exception(
-          'Account authenticated, but your profile record is missing. Please contact your school administrator.',
+          'Account authenticated, but your profile record is missing. Please run 008_school_staff.sql in Supabase or contact your school administrator.',
         );
       }
       return profile;

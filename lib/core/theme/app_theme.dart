@@ -9,9 +9,11 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Seed – calm school blue (Material Light Blue 800).
+  // Seed – vibrant modern royal blue.
   // Generates a full M3 tonal palette.
-  static const Color seed = Color(0xFF0277BD);
+  static const Color seed = Color(0xFF2563EB);
+  static const Color accentTeal = Color(0xFF0D9488);
+  static const Color accentViolet = Color(0xFF7C3AED);
 
   // ── Attendance status ────────────────────────────────────
   // Both colors tested for ≥ 4.5:1 contrast against white AND
@@ -102,7 +104,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: cs,
-      scaffoldBackgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF6F8FC),
+      scaffoldBackgroundColor: isDark ? const Color(0xFF090D16) : const Color(0xFFF1F5F9),
 
       // ── Text ───────────────────────────────────────────
       textTheme: const TextTheme(
@@ -143,11 +145,11 @@ class AppTheme {
       // ── Card ───────────────────────────────────────────
       cardTheme: CardThemeData(
         elevation: 0,
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: isDark ? const Color(0xFF131B2E) : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            color: isDark ? const Color(0xFF243047) : const Color(0xFFE2E8F0),
           ),
         ),
         clipBehavior: Clip.antiAlias,

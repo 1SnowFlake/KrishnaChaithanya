@@ -73,6 +73,7 @@ class AppConstants {
 class StaffRoles {
   StaffRoles._();
 
+  static const String headMistress = 'Head Mistress';
   static const String teacher = 'Teacher';
   static const String assistantTeacher = 'Assistant Teacher';
   static const String warden = 'Warden';
@@ -82,11 +83,13 @@ class StaffRoles {
   static const String psychologist = 'Psychologist';
   static const String danceMaster = 'Dance Master';
   static const String doctor = 'Doctor';
+  static const String physiotherapist = 'Physiotherapist';
   static const String psychotherapist = 'Psychotherapist';
   static const String admin = 'Admin';
   static const String other = 'Other (Custom)';
 
   static const List<String> presetRoles = [
+    headMistress,
     teacher,
     assistantTeacher,
     warden,
@@ -96,6 +99,7 @@ class StaffRoles {
     psychologist,
     danceMaster,
     doctor,
+    physiotherapist,
     psychotherapist,
     admin,
   ];

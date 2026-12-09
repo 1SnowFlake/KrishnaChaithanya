@@ -16,128 +16,185 @@ class TeachingToolsHubScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final tools = [
+      (
+        title: 'Lesson Plan Generator',
+        description:
+            'Create timed instructional plans with built-in accommodations for autism, ADHD, sensory needs, and mixed-ability classrooms.',
+        icon: Icons.menu_book_rounded,
+        gradient: const [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
+        route: AppConstants.pathLessonPlanGenerator,
+        badgeText: 'Timed & Accommodated',
+      ),
+      (
+        title: 'Accessible Worksheet Generator',
+        description:
+            'Interactive student practice & printable A4 worksheets with large print, fill-in-the-blanks, matching pairs, drawing canvas, and answer keys.',
+        icon: Icons.assignment_outlined,
+        gradient: const [Color(0xFF15803D), Color(0xFF22C55E)],
+        route: AppConstants.pathWorksheetGenerator,
+        badgeText: 'Interactive + A4 PDF',
+      ),
+      (
+        title: 'Classroom Quiz Generator',
+        description:
+            'Generate calm, positive review quizzes with gentle explanations. Includes in-app classroom play mode with read-aloud scripts.',
+        icon: Icons.quiz_outlined,
+        gradient: const [Color(0xFF6D28D9), Color(0xFFA855F7)],
+        route: AppConstants.pathQuizGenerator,
+        badgeText: 'Print or Play In-App',
+      ),
+      (
+        title: 'My Teaching Library',
+        description:
+            'Browse your saved lesson plans, worksheets, and quizzes. Attach materials to your classes or export them to PDF.',
+        icon: Icons.folder_special_outlined,
+        gradient: const [Color(0xFFC2410C), Color(0xFFF97316)],
+        route: AppConstants.pathAiLibrary,
+        badgeText: 'Saved Materials',
+      ),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'AI Teaching Tools',
+          'AI Teaching Studio',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: theme.colorScheme.primary,
-        foregroundColor: theme.colorScheme.onPrimary,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          // Informative banner on educational safety & privacy
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: theme.colorScheme.primary.withValues(alpha: 0.2),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.shield_outlined,
-                  color: theme.colorScheme.primary,
-                  size: 24,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Student Privacy & Safety Guarantee',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'No student names or personal data are ever sent to AI. Accommodations are educational suggestions to support classroom teaching.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.85),
-                        ),
-                      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 760;
+
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              // Gradient Hero Banner
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF1E3A8A),
+                      Color(0xFF2563EB),
+                      Color(0xFF0D9488),
                     ],
                   ),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: const Icon(
+                        Icons.shield_outlined,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Student Privacy & Safety Guarantee',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'No student names or personal data are ever sent to AI. Accommodations are educational suggestions designed to support inclusive classroom teaching.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: Colors.white.withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
 
-          // ── Tool 1: Lesson Plan Generator ────────────────────────
-          _buildToolCard(
-            context: context,
-            title: 'Lesson Plan Generator',
-            description:
-                'Create timed instructional plans with built-in accommodations for autism, ADHD, sensory needs, and mixed-ability classrooms.',
-            icon: Icons.menu_book_rounded,
-            accentColor: const Color(0xFF1565C0), // Blue 800
-            route: AppConstants.pathLessonPlanGenerator,
-            badgeText: 'Timed & Accommodated',
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // ── Tool 2: Worksheet Generator ──────────────────────────
-          _buildToolCard(
-            context: context,
-            title: 'Accessible Worksheet Generator',
-            description:
-                'Generate printable A4 worksheets with large print, fill-in-the-blanks, matching pairs, and separate teacher answer keys.',
-            icon: Icons.assignment_outlined,
-            accentColor: const Color(0xFF2E7D32), // Green 800
-            route: AppConstants.pathWorksheetGenerator,
-            badgeText: 'Printable A4 + Answer Key',
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // ── Tool 3: Classroom Quiz Generator ─────────────────────
-          _buildToolCard(
-            context: context,
-            title: 'Classroom Quiz Generator',
-            description:
-                'Generate positive review quizzes with gentle explanations. Includes in-app classroom play mode with text-to-speech read-aloud.',
-            icon: Icons.quiz_outlined,
-            accentColor: const Color(0xFF6A1B9A), // Purple 800
-            route: AppConstants.pathQuizGenerator,
-            badgeText: 'Print or Play In-App',
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // ── Tool 4: Shared Library ───────────────────────────────
-          _buildToolCard(
-            context: context,
-            title: 'My Teaching Library',
-            description:
-                'Browse your saved lesson plans, worksheets, and quizzes. Attach materials to your classes or export them to PDF.',
-            icon: Icons.folder_special_outlined,
-            accentColor: const Color(0xFFE65100), // Orange 900
-            route: AppConstants.pathAiLibrary,
-            badgeText: 'Saved Materials',
-          ),
-        ],
+              if (isWide)
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: AppSpacing.md,
+                    mainAxisSpacing: AppSpacing.md,
+                    mainAxisExtent: 190,
+                  ),
+                  itemCount: tools.length,
+                  itemBuilder: (context, index) {
+                    final t = tools[index];
+                    return _buildToolCard(
+                      context: context,
+                      theme: theme,
+                      title: t.title,
+                      description: t.description,
+                      icon: t.icon,
+                      gradient: t.gradient,
+                      route: t.route,
+                      badgeText: t.badgeText,
+                    );
+                  },
+                )
+              else
+                ...tools.map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: _buildToolCard(
+                      context: context,
+                      theme: theme,
+                      title: t.title,
+                      description: t.description,
+                      icon: t.icon,
+                      gradient: t.gradient,
+                      route: t.route,
+                      badgeText: t.badgeText,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildToolCard({
     required BuildContext context,
+    required ThemeData theme,
     required String title,
     required String description,
     required IconData icon,
-    required Color accentColor,
+    required List<Color> gradient,
     required String route,
     required String badgeText,
   }) {
-    final theme = Theme.of(context);
+    final accentColor = gradient.first;
 
     return AppCard(
       onTap: () => context.push(route),
@@ -147,13 +204,24 @@ class TeachingToolsHubScreen extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.12),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: gradient,
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: Icon(icon, color: accentColor, size: 28),
+                child: Icon(icon, color: Colors.white, size: 28),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -166,17 +234,20 @@ class TeachingToolsHubScreen extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.1),
+                        color: accentColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(AppRadius.full),
                       ),
                       child: Text(
                         badgeText,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: accentColor,
                         ),
@@ -185,15 +256,21 @@ class TeachingToolsHubScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Colors.grey),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           Text(
             description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-              height: 1.4,
+              height: 1.45,
             ),
           ),
         ],
