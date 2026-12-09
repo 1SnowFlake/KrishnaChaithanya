@@ -49,3 +49,6 @@ app.*.map.json
 
 # Supabase CLI temp files
 supabase/.temp/
+
+# Local credentials reference
+login_pass.md
