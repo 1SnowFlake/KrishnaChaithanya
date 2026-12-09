@@ -27,9 +27,25 @@ class AttendanceRepository {
   }
 
   /// Fetches classes assigned to the logged-in teacher (both primary and active substitute).
-  /// Enforced automatically by RLS policy `teacher_read_assigned_classes`.
+  /// Enforced by RLS and filtered explicitly by the active user ID.
   Future<List<ClassModel>> getTeacherAssignedClasses() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return const [];
+
     try {
+      final today = await getSchoolTodayString();
+      final subRows = await _supabase
+          .from(AppConstants.tableSubstitutes)
+          .select('class_id')
+          .eq('teacher_id', user.id)
+          .lte('start_date', today)
+          .gte('end_date', today);
+
+      final subClassIds = (subRows as List)
+          .map((r) => r['class_id'] as String?)
+          .whereType<String>()
+          .toSet();
+
       final response = await _supabase
           .from(AppConstants.tableClasses)
           .select('''
@@ -44,6 +60,8 @@ class AttendanceRepository {
 
       final list = (response as List)
           .map((row) => ClassModel.fromMap(row as Map<String, dynamic>))
+          .where((c) =>
+              c.primaryTeacherId == user.id || subClassIds.contains(c.id))
           .toList();
 
       // Cache classes in local SQLite
@@ -62,20 +80,20 @@ class AttendanceRepository {
 
       return list;
     } catch (_) {
-      // Fallback to local SQLite cache when offline
+      // Fallback to local SQLite cache when offline (scoped to current teacher)
       final localDb = _localDb;
       if (localDb != null) {
         final cached = localDb.getCachedClasses();
-        if (cached.isNotEmpty) {
-          return cached
-              .map((m) => ClassModel(
-                    id: m['id'] as String,
-                    name: m['name'] as String,
-                    primaryTeacherId: m['primary_teacher_id'] as String?,
-                    createdAt: DateTime.now(),
-                  ))
-              .toList();
-        }
+        final filtered = cached
+            .where((m) => m['primary_teacher_id'] == user.id)
+            .map((m) => ClassModel(
+                  id: m['id'] as String,
+                  name: m['name'] as String,
+                  primaryTeacherId: m['primary_teacher_id'] as String?,
+                  createdAt: DateTime.now(),
+                ))
+            .toList();
+        if (filtered.isNotEmpty) return filtered;
       }
       rethrow;
     }

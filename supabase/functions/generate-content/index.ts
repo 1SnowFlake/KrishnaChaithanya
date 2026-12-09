@@ -13,10 +13,6 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  executeAiCompletionWithFallback,
-  ChatMessage,
-} from "../_shared/free-ai-providers.ts";
-import {
   GenerateContentRequest,
   LessonPlanContent,
   WorksheetContent,
@@ -27,6 +23,159 @@ import {
   checkContentSafety,
   wrapInUntrustedTags,
 } from "../_shared/safety.ts";
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+interface FreeAiProviderConfig {
+  id: "groq" | "gemini" | "openrouter";
+  baseUrl: string;
+  model: string;
+  secretName: string;
+}
+
+const FREE_AI_PROVIDERS: FreeAiProviderConfig[] = [
+  {
+    id: "groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    model: "llama-3.1-8b-instant",
+    secretName: "GROQ_API_KEY",
+  },
+  {
+    id: "gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-2.5-flash",
+    secretName: "GEMINI_API_KEY",
+  },
+  {
+    id: "openrouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "openrouter/free",
+    secretName: "OPENROUTER_API_KEY",
+  },
+];
+
+async function executeAiCompletionWithFallback(
+  messages: ChatMessage[],
+  options: { temperature?: number; responseFormatJson?: boolean; timeoutMs?: number } = {},
+) {
+  const temperature = options.temperature ?? 0.2;
+  const timeoutMs = options.timeoutMs ?? 25000;
+  const attempts: Array<{ provider: string; status: string; error?: string }> = [];
+
+  for (const provider of FREE_AI_PROVIDERS) {
+    const apiKey = Deno.env.get(provider.secretName);
+    if (!apiKey || apiKey.trim() === "") {
+      attempts.push({ provider: provider.id, status: "skipped_no_key" });
+      continue;
+    }
+
+    const controller = new AbortController();
+    const timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey.trim()}`,
+      };
+      if (provider.id === "openrouter") {
+        headers["HTTP-Referer"] = "https://slkc.school";
+        headers["X-Title"] = "SLKC Special Education Assistant";
+      }
+      if (provider.id === "gemini") {
+        headers["x-goog-api-key"] = apiKey.trim();
+      }
+
+      const bodyPayload: Record<string, unknown> = {
+        model: provider.model,
+        messages,
+        temperature,
+      };
+
+      if (provider.id === "groq") {
+        try {
+          const mRes = await fetch("https://api.groq.com/openai/v1/models", {
+            headers: { Authorization: `Bearer ${apiKey.trim()}` },
+          });
+          const mJson = await mRes.json();
+          const modelIds: string[] = (mJson.data || []).map((m: { id: string }) => m.id);
+          const preferred = [
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3-32b",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "llama3-70b-8192",
+            "llama3-8b-8192",
+          ];
+          const excluded = ["whisper", "audio", "vision", "orpheus", "tts", "guard", "safeguard"];
+          const foundModel =
+            preferred.find((m) => modelIds.includes(m)) ||
+            modelIds.find((id) => !excluded.some((ex) => id.toLowerCase().includes(ex)));
+          if (foundModel) bodyPayload.model = foundModel;
+        } catch (e) {
+          console.warn("[Groq Models Check Error]:", e);
+        }
+      }
+
+      if (options.responseFormatJson) {
+        bodyPayload["response_format"] = { type: "json_object" };
+      }
+
+      const targetUrl = `${provider.baseUrl}/chat/completions`;
+      const response = await fetch(targetUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutTimer);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        attempts.push({
+          provider: provider.id,
+          status: response.status === 429 ? "rate_limited" : `http_${response.status}`,
+          error: errorText.slice(0, 150),
+        });
+        continue;
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content ?? "";
+      if (!content || content.trim() === "") {
+        attempts.push({ provider: provider.id, status: "empty_response" });
+        continue;
+      }
+
+      const tokensEstimate =
+        data.usage?.total_tokens ??
+        Math.ceil((messages.map((m) => m.content).join(" ").length + content.length) / 4);
+      attempts.push({ provider: provider.id, status: "success" });
+
+      return {
+        content: content.trim(),
+        provider: provider.id,
+        model: String(bodyPayload.model),
+        tokensEstimate,
+        attempts,
+      };
+    } catch (err: unknown) {
+      clearTimeout(timeoutTimer);
+      attempts.push({
+        provider: provider.id,
+        status: "network_exception",
+        error: (err as Error).message,
+      });
+    }
+  }
+
+  const failedSummary = attempts.map((a) => `${a.provider} [${a.status}]: ${a.error || "unknown"}`).join("; ");
+  throw new Error(`AI generation services are currently busy or reached free quotas (${failedSummary}). Please try again in a few moments.`);
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -354,7 +503,7 @@ SCHEMA REQUIREMENTS:
   }
 
   if (type === "worksheet") {
-    const userPrompt = `Generate an accessible printable classroom worksheet with a separate answer key.
+    const userPrompt = `Generate an accessible printable classroom worksheet with a separate answer key for children with disabilities and special learning needs.
 ${wrapInUntrustedTags("subject", params.subject)}
 ${wrapInUntrustedTags("topic", params.topic)}
 ${wrapInUntrustedTags("grade", params.grade)}
@@ -363,6 +512,11 @@ Number of questions: ${params.numberOfQuestions}.
 Requested Question Types: ${params.questionTypes.join(", ")}.
 Difficulty: ${params.difficulty}.
 Large Print / Dyslexia Friendly Layout: ${params.isLargePrint ? "YES" : "NO"}.
+
+ACCESSIBILITY GUIDELINES:
+- Keep all questions very simple, clear, encouraging, and easy to understand for children with learning or developmental disabilities.
+- For "match_the_following" questions: ALWAYS provide 3 simple, concrete, unmistakable everyday pairs in "matchingPairs" (each "left" and "right" should be 1-3 simple words, e.g. {"left": "Sun", "right": "Day"}, {"left": "Apple", "right": "Red"}). Never use tricky or abstract pairs.
+- For "circle_or_tick" or "true_false" questions: provide clear "options" and set "answer" to the exact matching option text.
 
 SCHEMA REQUIREMENTS:
 {
@@ -379,10 +533,10 @@ SCHEMA REQUIREMENTS:
       "questions": [
         {
           "questionNumber": 1,
-          "type": "fill_in_the_blanks" | "match_the_following" | "true_false" | "short_answer" | "circle_or_tick" | "trace_and_write" | "drawing_prompt",
+          "type": "fill_in_the_blanks" | "match_the_following" | "true_false" | "short_answer" | "circle_or_tick" | "drawing_prompt",
           "prompt": "question prompt text",
-          "options": ["optional choices for multiple choice or circle"],
-          "matchingPairs": [{"left": "...", "right": "..."}],
+          "options": ["optional choices for circle_or_tick or true_false"],
+          "matchingPairs": [{"left": "simple word", "right": "simple match"}],
           "answerSpaceLines": 2,
           "hint": "optional gentle hint",
           "answer": "answer for teacher answer key"

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:slkc_app/core/supabase/supabase_config.dart';
+import 'package:slkc_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slkc_app/features/substitutes/data/repositories/substitute_repository.dart';
 import 'package:slkc_app/features/substitutes/domain/models/substitute_assignment_model.dart';
 
@@ -71,6 +72,8 @@ final substitutesNotifierProvider =
 /// Provider returning active substitute assignments for the logged-in teacher today.
 final teacherActiveSubstitutesProvider =
     FutureProvider<List<SubstituteAssignmentModel>>((ref) async {
+  final userId = ref.watch(authNotifierProvider).value?.id;
+  if (userId == null) return const [];
   final repo = ref.watch(substituteRepositoryProvider);
   return repo.getTeacherActiveSubstitutesToday();
 });

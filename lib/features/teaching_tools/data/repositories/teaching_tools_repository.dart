@@ -1,6 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:slkc_app/core/constants/app_constants.dart';
+import 'package:slkc_app/features/teaching_tools/domain/models/ai_content_item_model.dart';
 import 'package:slkc_app/features/teaching_tools/domain/models/lesson_plan_model.dart';
+import 'package:slkc_app/features/teaching_tools/domain/models/quiz_model.dart';
+import 'package:slkc_app/features/teaching_tools/domain/models/worksheet_model.dart';
 
 /// Repository responsible for AI Teaching Tools generation and persistence.
 class TeachingToolsRepository {
@@ -8,44 +11,24 @@ class TeachingToolsRepository {
 
   TeachingToolsRepository(this._supabase);
 
-  /// Invokes the `generate-content` Supabase Edge Function to generate a Lesson Plan.
-  Future<LessonPlanModel> generateLessonPlan({
-    required String subject,
-    required String topic,
-    required String grade,
-    required int durationMinutes,
-    required String language,
-    required List<String> learnerNeeds,
-    String? learningObjectives,
-    String? materialsAvailable,
-    int? classSize,
-  }) async {
+  /// Shared Edge Function invocation helper with standardized error mapping.
+  Future<Map<String, dynamic>> _invokeContentGenerator(
+    Map<String, dynamic> payload,
+  ) async {
     try {
       final response = await _supabase.functions.invoke(
         AppConstants.fnGenerateContent,
-        body: {
-          'type': AppConstants.contentTypeLessonPlan,
-          'subject': subject.trim(),
-          'topic': topic.trim(),
-          'grade': grade.trim(),
-          'durationMinutes': durationMinutes,
-          'language': language.trim(),
-          'learnerNeeds': learnerNeeds,
-          if (learningObjectives != null && learningObjectives.trim().isNotEmpty)
-            'learningObjectives': learningObjectives.trim(),
-          if (materialsAvailable != null && materialsAvailable.trim().isNotEmpty)
-            'materialsAvailable': materialsAvailable.trim(),
-          'classSize': ?classSize,
-        },
+        body: payload,
       );
 
       final data = response.data;
       if (data == null || data['content'] == null) {
-        throw Exception('The AI generator returned an empty response. Please try again.');
+        throw Exception(
+          'The AI generator returned an empty response. Please try again.',
+        );
       }
 
-      final contentMap = data['content'] as Map<String, dynamic>;
-      return LessonPlanModel.fromMap(contentMap);
+      return data['content'] as Map<String, dynamic>;
     } on FunctionException catch (e) {
       final details = e.details;
       if (details is Map && details['error'] != null) {
@@ -61,6 +44,162 @@ class TeachingToolsRepository {
       if (e is Exception) rethrow;
       throw Exception('Network error during generation: $e');
     }
+  }
+
+  /// Invokes the `generate-content` Supabase Edge Function to generate a Lesson Plan.
+  Future<LessonPlanModel> generateLessonPlan({
+    required String subject,
+    required String topic,
+    required String grade,
+    required int durationMinutes,
+    required String language,
+    required List<String> learnerNeeds,
+    String? learningObjectives,
+    String? materialsAvailable,
+    int? classSize,
+  }) async {
+    final contentMap = await _invokeContentGenerator({
+      'type': AppConstants.contentTypeLessonPlan,
+      'subject': subject.trim(),
+      'topic': topic.trim(),
+      'grade': grade.trim(),
+      'durationMinutes': durationMinutes,
+      'language': language.trim(),
+      'learnerNeeds': learnerNeeds,
+      if (learningObjectives != null && learningObjectives.trim().isNotEmpty)
+        'learningObjectives': learningObjectives.trim(),
+      if (materialsAvailable != null && materialsAvailable.trim().isNotEmpty)
+        'materialsAvailable': materialsAvailable.trim(),
+      'classSize': ?classSize,
+    });
+    return LessonPlanModel.fromMap(contentMap);
+  }
+
+  /// Invokes the `generate-content` Edge Function to generate an accessible Worksheet.
+  Future<WorksheetModel> generateWorksheet({
+    required String subject,
+    required String topic,
+    required String grade,
+    required int numberOfQuestions,
+    required List<String> questionTypes,
+    required String difficulty,
+    required String language,
+    required List<String> learnerNeeds,
+    required bool isLargePrint,
+    bool includePictureBoxes = false,
+  }) async {
+    final contentMap = await _invokeContentGenerator({
+      'type': AppConstants.contentTypeWorksheet,
+      'subject': subject.trim(),
+      'topic': topic.trim(),
+      'grade': grade.trim(),
+      'numberOfQuestions': numberOfQuestions,
+      'questionTypes': questionTypes,
+      'difficulty': difficulty,
+      'language': language.trim(),
+      'learnerNeeds': learnerNeeds,
+      'isLargePrint': isLargePrint,
+    });
+
+    return WorksheetModel.fromMap(
+      contentMap,
+      difficulty: difficulty,
+      learnerNeeds: learnerNeeds,
+      includePictureBoxes: includePictureBoxes,
+    );
+  }
+
+  /// Regenerates a single worksheet question using the existing worksheet parameters.
+  Future<WorksheetQuestionModel> regenerateWorksheetQuestion({
+    required WorksheetModel worksheet,
+    required WorksheetQuestionModel targetQuestion,
+  }) async {
+    final regenerated = await generateWorksheet(
+      subject: worksheet.subject,
+      topic: '${worksheet.title} (alternative question variation)',
+      grade: worksheet.grade,
+      numberOfQuestions: 1,
+      questionTypes: [targetQuestion.type],
+      difficulty: worksheet.difficulty,
+      language: worksheet.language,
+      learnerNeeds: worksheet.learnerNeeds,
+      isLargePrint: worksheet.isLargePrintFriendly,
+      includePictureBoxes: worksheet.includePictureBoxes,
+    );
+
+    if (regenerated.sections.isEmpty ||
+        regenerated.sections.first.questions.isEmpty) {
+      throw Exception('Unable to regenerate question. Please try again.');
+    }
+
+    final replacement = regenerated.sections.first.questions.first;
+    final matchingExplanation = regenerated.answerKey.isNotEmpty
+        ? regenerated.answerKey.first.explanation
+        : replacement.explanation;
+
+    return replacement.copyWith(
+      questionNumber: targetQuestion.questionNumber,
+      explanation: matchingExplanation,
+    );
+  }
+
+  /// Invokes the `generate-content` Edge Function to generate a Classroom Quiz.
+  Future<QuizModel> generateQuiz({
+    required String subject,
+    required String topic,
+    required String grade,
+    required int numberOfQuestions,
+    required String difficulty,
+    required String language,
+    required List<String> learnerNeeds,
+    int? timeLimitMinutes,
+  }) async {
+    final contentMap = await _invokeContentGenerator({
+      'type': AppConstants.contentTypeQuiz,
+      'subject': subject.trim(),
+      'topic': topic.trim(),
+      'grade': grade.trim(),
+      'numberOfQuestions': numberOfQuestions,
+      'difficulty': difficulty,
+      'language': language.trim(),
+      'learnerNeeds': learnerNeeds,
+      if (timeLimitMinutes != null && timeLimitMinutes > 0)
+        'timeLimitMinutes': timeLimitMinutes,
+    });
+
+    return QuizModel.fromMap(
+      contentMap,
+      difficulty: difficulty,
+      learnerNeeds: learnerNeeds,
+    );
+  }
+
+  /// Fetches saved teaching materials from `ai_content` (own + shared by admin).
+  Future<List<AiContentItemModel>> fetchLibrary({
+    String? type,
+    String? classId,
+  }) async {
+    var query = _supabase.from(AppConstants.tableAiContent).select();
+
+    if (type != null && type.isNotEmpty) {
+      query = query.eq('type', type);
+    }
+    if (classId != null && classId.isNotEmpty) {
+      query = query.eq('class_id', classId);
+    }
+
+    final rows = await query.order('updated_at', ascending: false);
+    return (rows as List<dynamic>)
+        .map((r) => AiContentItemModel.fromRow(r as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Attaches or detaches a saved teaching material to/from a class.
+  Future<void> attachToClass(String id, String? classId) async {
+    await _supabase.from(AppConstants.tableAiContent).update({
+      'class_id': classId,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', id);
   }
 
   /// Saves a teaching item (Lesson Plan, Worksheet, Quiz) to the `ai_content` table.

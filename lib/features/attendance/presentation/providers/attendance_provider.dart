@@ -4,6 +4,7 @@ import 'package:slkc_app/core/constants/app_constants.dart';
 import 'package:slkc_app/core/supabase/supabase_config.dart';
 import 'package:slkc_app/features/attendance/data/repositories/attendance_repository.dart';
 import 'package:slkc_app/features/attendance/domain/models/class_session_status.dart';
+import 'package:slkc_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:slkc_app/features/classes/domain/models/class_model.dart';
 import 'package:slkc_app/features/students/domain/models/student_model.dart';
 import 'package:slkc_app/features/sync/presentation/providers/sync_provider.dart';
@@ -17,12 +18,16 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
 /// Future provider checking if today is a holiday or weekly off day.
 final schoolClosureProvider =
     FutureProvider<({bool isClosed, String? reason})>((ref) async {
+  final userId = ref.watch(authNotifierProvider).value?.id;
+  if (userId == null) return (isClosed: false, reason: null);
   final repo = ref.watch(attendanceRepositoryProvider);
   return await repo.checkSchoolClosureToday();
 });
 
 /// Fetches classes assigned to the active teacher (primary or substitute).
 final teacherClassesProvider = FutureProvider<List<ClassModel>>((ref) async {
+  final userId = ref.watch(authNotifierProvider).value?.id;
+  if (userId == null) return const [];
   final repo = ref.watch(attendanceRepositoryProvider);
   return await repo.getTeacherAssignedClasses();
 });
@@ -30,6 +35,7 @@ final teacherClassesProvider = FutureProvider<List<ClassModel>>((ref) async {
 /// Checks whether morning and afternoon attendance have been submitted today for [classId].
 final classSessionStatusProvider =
     FutureProvider.family<ClassSessionStatus, String>((ref, classId) async {
+  ref.watch(authNotifierProvider.select((s) => s.value?.id));
   final repo = ref.watch(attendanceRepositoryProvider);
   return await repo.getClassSessionStatusToday(classId);
 });
